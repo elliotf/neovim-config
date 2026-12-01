@@ -929,6 +929,15 @@ require('blink.cmp').setup {
     preset = 'super-tab',
   },
 
+  cmdline = {
+    keymap = {
+      preset = 'cmdline',
+      -- Up/Down move through the menu like Left/Right; with no menu open they fall back to history
+      ['<Down>'] = { 'select_next', 'fallback' },
+      ['<Up>'] = { 'select_prev', 'fallback' },
+    },
+  },
+
   appearance = {
     -- 'mono' (default) for 'Nerd Font Mono' or 'normal' for 'Nerd Font'
     nerd_font_variant = 'mono',
