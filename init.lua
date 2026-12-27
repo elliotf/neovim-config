@@ -363,6 +363,15 @@ vim.pack.add(plugins)
 -- [[ Colorscheme ]] (first, so later UI plugins pick up its highlights)
 require('monokai-pro').setup {
   filter = 'pro',
+  override = function()
+    return {
+      -- Make markdown code blocks more readable: Remove the background because
+      -- treesitter only paints it up to the end of each line's text, which leaves
+      -- a ragged right edge that makes it difficult to read the text inside of the
+      -- block
+      ['@markup.raw.block.markdown'] = { bg = 'NONE' },
+    }
+  end,
 }
 vim.cmd.colorscheme 'monokai-pro'
 --  Alternatives tried:
