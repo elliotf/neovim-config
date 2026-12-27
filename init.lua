@@ -221,7 +221,9 @@ vim.api.nvim_create_autocmd('TabEnter', {
   callback = function()
     local cur = vim.api.nvim_get_current_tabpage()
     for i = #tab_mru, 1, -1 do
-      if tab_mru[i] == cur then table.remove(tab_mru, i) end
+      if tab_mru[i] == cur then
+        table.remove(tab_mru, i)
+      end
     end
     table.insert(tab_mru, cur)
   end,
@@ -845,6 +847,7 @@ require('conform').setup {
   formatters_by_ft = {
     -- ["*"] = { "injected" }, -- this messes with svelte. Maybe it's useful elsewhere (html?)
     css = { 'prettier' },
+    gitattributes = { 'gitattributes_align' },
     go = { 'gofmt', 'goimports' },
     html = { 'prettier' },
     javascript = { 'biome', 'biome-organize-imports', 'prettier' },
@@ -855,6 +858,7 @@ require('conform').setup {
     lua = { 'stylua' },
     proto = { 'buf' },
     python = { 'ruff_check', 'ruff_fmt' },
+    rust = { 'rustfmt' },
     sh = { 'shfmt' },
     terraform = { 'terraform_fmt' },
     hcl = { 'terraform_fmt' },
@@ -872,6 +876,22 @@ require('conform').setup {
     zsh = { 'shfmt' },
   },
   formatters = {
+    -- A project whose scripts/check.sh pins a nightly rustfmt (its rustfmt.toml
+    -- uses nightly-only options, like jmk) is formatted with that one; others
+    -- with plain rustfmt.
+    rustfmt = function(bufnr)
+      local root = vim.fs.root(bufnr, 'rustfmt.toml')
+      local script = root and root .. '/scripts/check.sh'
+      if script and vim.uv.fs_stat(script) then
+        for line in io.lines(script) do
+          local pin = line:match '^fmt=(nightly%-[%d%-]+)'
+          if pin then
+            return { inherit = true, command = 'rustup', prepend_args = { 'run', pin, 'rustfmt' } }
+          end
+        end
+      end
+      return { inherit = true }
+    end,
     ruff_check = {
       inherit = false,
       stdin = true,
@@ -890,13 +910,41 @@ require('conform').setup {
     pg_format = {
       prepend_args = {
         '-b', -- leading commas to reduce # of lines modified when adding/removing lines
-        '-s', '2' -- two space indentation
+        '-s',
+        '2', -- two space indentation
       },
       -- Refer to 'pg_format --help' for available options
     },
     svelte_fmt = {
       command = 'prettier',
       args = { '--plugin', 'prettier-plugin-svelte', '--stdin-filepath', '$FILENAME' },
+    },
+    -- .gitattributes: line the attributes up in a column. Comments and blank
+    -- lines are left alone. Patterns containing spaces aren't supported.
+    gitattributes_align = {
+      format = function(_, _, lines, callback)
+        local function is_rule(line)
+          return line:match '%S' and not line:match '^%s*#'
+        end
+
+        local width = 0
+        for _, line in ipairs(lines) do
+          if is_rule(line) then
+            width = math.max(width, #line:match '%S+')
+          end
+        end
+
+        local aligned = vim.tbl_map(function(line)
+          if not is_rule(line) then
+            return line
+          end
+          local pattern, attributes = line:match '^%s*(%S+)%s*(.*)$'
+          local padding = (' '):rep(width - #pattern + 1)
+          return vim.trim(pattern .. padding .. attributes:gsub('%s+', '   '))
+        end, lines)
+
+        callback(nil, aligned)
+      end,
     },
   },
 }
